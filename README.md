@@ -22,3 +22,7 @@ Serve the folder with any static HTTP server:
 python3 -m http.server 8765
 ```
 Then open `http://localhost:8765/` in your browser.
+
+## Disclaimer
+
+This is an unofficial, free, non-commercial fan-made tribute project created for learning and fun. It is not affiliated with, endorsed by, or sponsored by Marvel/Disney. All related trademarks, character names, and copyrights belong to their respective owners.
