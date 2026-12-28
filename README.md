@@ -1,0 +1,24 @@
+# AVENGERS: DOOMSDAY — Pixel Arcade
+
+A retro 16-bit pixelated 2.5D beat-'em-up arcade game inspired by *Avengers: Doomsday*, built with vanilla HTML5 Canvas, cute chibi pixel-art sprites, and synthesized Web Audio chiptune music & SFX.
+
+## Modes
+- **No Spoilers Mode (Trailer Cut):** Strictly trailer scenes & 12 playable trailer heroes — zero movie spoilers.
+- **Normal Mode (Full Movie):** Full 6-stage campaign, 18 playable chibi heroes, multi-phase boss fights, and a spoiler-warning confirmation dialog before entering.
+
+## Controls
+- **Move:** `WASD` or `Arrow Keys`
+- **3-Hit Combo Attack:** `Z` / `J` (or Left-Click)
+- **Hero Special Move:** `X` / `K` (or Right-Click)
+- **Jump / Jump Kick:** `Space` / `C`
+- **Dodge Dash:** `Shift` / `L`
+- **Avengers Ultimate (at 100% PWR):** `E` / `V` / `U`
+- **Tag-Swap Hero (3-Hero Squad):** `Q` / `Tab` / `1` `2` `3`
+- **Pause / Mute:** `P` / `M`
+
+## Run Locally
+Serve the folder with any static HTTP server:
+```sh
+python3 -m http.server 8765
+```
+Then open `http://localhost:8765/` in your browser.

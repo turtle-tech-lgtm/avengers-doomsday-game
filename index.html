@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVENGERS: DOOMSDAY — Pixel Arcade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="cabinet">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge-dot" aria-hidden="true"></span>
+        <h1>AVENGERS: DOOMSDAY</h1>
+        <span class="mode-pill" id="modeBadge">TITLE SCREEN</span>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="px-btn" id="btnSound" aria-pressed="true" title="Toggle Chiptune Audio (M)">SFX: ON</button>
+        <button type="button" class="px-btn" id="btnCrt" aria-pressed="false" title="Toggle CRT Scanlines">CRT: OFF</button>
+        <button type="button" class="px-btn" id="btnControls" title="Show Controls">CONTROLS</button>
+        <button type="button" class="px-btn px-btn-danger" id="btnMenu" title="Return to Title Screen">TITLE</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <div class="screen-bezel" id="screenBezel">
+        <canvas id="gameCanvas" width="384" height="216" tabindex="0" aria-label="Avengers Doomsday Pixel Arcade Game"></canvas>
+        <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
+      </div>
+
+      <!-- Optional compact on-screen touch / click arcade controls for convenience -->
+      <div class="touch-bar" id="touchBar" aria-label="Quick arcade controls">
+        <div class="hint-strip">
+          <span><kbd>WASD</kbd>/<kbd>ARROWS</kbd> Move</span>
+          <span><kbd>Z</kbd>/<kbd>J</kbd> Attack</span>
+          <span><kbd>X</kbd>/<kbd>K</kbd> Special</span>
+          <span><kbd>SPACE</kbd> Jump</span>
+          <span><kbd>SHIFT</kbd> Dash</span>
+          <span><kbd>E</kbd>/<kbd>V</kbd> Ultimate</span>
+          <span><kbd>Q</kbd>/<kbd>1-3</kbd> Tag Hero</span>
+          <span><kbd>P</kbd> Pause</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Accessible Spoiler Warning Dialog for Normal Mode -->
+  <dialog id="spoilerDialog" class="px-dialog" aria-labelledby="spoilerTitle">
+    <div class="px-dialog-inner">
+      <h2 id="spoilerTitle" class="warn-title">!! FULL MOVIE SPOILER WARNING !!</h2>
+      <p>
+        <strong>NORMAL MODE</strong> includes full plot moments, surprise characters, major character fates,
+        the final Battleworld twist, and the post-credits scene from <em>Avengers: Doomsday</em>.
+      </p>
+      <p class="sub-note">
+        Haven't seen the movie yet? Pick <strong>NO SPOILERS MODE (TRAILER CUT)</strong> instead — it strictly
+        uses only footage and characters shown in the official trailers!
+      </p>
+      <div class="dialog-actions">
+        <button type="button" class="px-btn px-btn-safe" id="btnChooseSafe">PLAY NO SPOILERS MODE</button>
+        <button type="button" class="px-btn px-btn-doom" id="btnConfirmSpoilers">I'VE SEEN IT — ENTER NORMAL MODE</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Accessible Controls Dialog -->
+  <dialog id="controlsDialog" class="px-dialog" aria-labelledby="controlsTitle">
+    <div class="px-dialog-inner">
+      <h2 id="controlsTitle">ARCADE CONTROLS</h2>
+      <div class="controls-grid">
+        <div><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd></div><div>Move across the arena (2.5D depth)</div>
+        <div><kbd>Z</kbd> or <kbd>J</kbd></div><div>3-Hit Attack Combo (or Advance Dialogue)</div>
+        <div><kbd>X</kbd> or <kbd>K</kbd></div><div>Hero Special Ability (Shield / Stormbreaker / Optic Blast / etc.)</div>
+        <div><kbd>SPACE</kbd> or <kbd>C</kbd></div><div>Jump (attack in mid-air for Jump Kick!)</div>
+        <div><kbd>SHIFT</kbd> or <kbd>L</kbd></div><div>Quick Dodge Dash (brief invincibility!)</div>
+        <div><kbd>E</kbd> or <kbd>V</kbd> or <kbd>U</kbd></div><div>AVENGERS ULTIMATE (when energy bar hits 100%)</div>
+        <div><kbd>Q</kbd> / <kbd>TAB</kbd> / <kbd>1 2 3</kbd></div><div>Tag-Swap between your 3 squad heroes!</div>
+        <div><kbd>P</kbd> / <kbd>M</kbd></div><div>Pause Game / Toggle Audio</div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="px-btn px-btn-safe" id="btnCloseControls">GOT IT!</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="src/engine.js"></script>
+</body>
+</html>
