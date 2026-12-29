@@ -14,11 +14,17 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
+const cabinet = document.getElementById('cabinet');
 const modeBadge = document.getElementById('modeBadge');
+const btnPad = document.getElementById('btnPad');
+const btnPause = document.getElementById('btnPause');
 const btnSound = document.getElementById('btnSound');
 const btnCrt = document.getElementById('btnCrt');
 const btnControls = document.getElementById('btnControls');
 const btnMenu = document.getElementById('btnMenu');
+const btnUlt = document.getElementById('btnUlt');
+const vstick = document.getElementById('vstick');
+const vstickNub = document.getElementById('vstickNub');
 const screenBezel = document.getElementById('screenBezel');
 const spoilerDialog = document.getElementById('spoilerDialog');
 const controlsDialog = document.getElementById('controlsDialog');
@@ -26,12 +32,13 @@ const btnChooseSafe = document.getElementById('btnChooseSafe');
 const btnConfirmSpoilers = document.getElementById('btnConfirmSpoilers');
 const btnCloseControls = document.getElementById('btnCloseControls');
 
-// Input State
+// Input State (Shared by Keyboard + Multi-Touch Virtual Gamepad!)
 const keys = new Set();
 const justPressed = new Set();
+const stickDirs = new Set(); // active virtual stick directions ('ArrowLeft' etc.)
 
 function isAction(codeList) {
-  return codeList.some(c => keys.has(c));
+  return codeList.some(c => keys.has(c) || stickDirs.has(c));
 }
 function wasAction(codeList) {
   return codeList.some(c => justPressed.has(c));
@@ -1496,10 +1503,10 @@ function renderTitle() {
   });
 
   const blink = (state.tick >> 4) % 2 === 0;
-  drawPixelText(ctx, blink ? 'UP/DOWN + ENTER OR CLICK A MODE TO PLAY!' : 'CHOOSE YOUR MODE ABOVE!', W / 2, 186, {
+  drawPixelText(ctx, blink ? 'TAP / CLICK A MODE OR PRESS ENTER!' : 'CHOOSE YOUR MODE ABOVE!', W / 2, 186, {
     color: '#ffcf40', scale: 1, align: 'center', shadow: '#090c12',
   });
-  drawPixelText(ctx, 'TIP: PICK A 3-HERO TAG TEAM & PRESS Q TO SWAP MID-FIGHT!', W / 2, 200, {
+  drawPixelText(ctx, 'PICK A 3-HERO SQUAD - PRESS Q OR TAG TO SWAP!', W / 2, 200, {
     color: '#94a3b8', scale: 1, align: 'center',
   });
 }
@@ -1987,7 +1994,7 @@ function renderCutsceneOverlay() {
 
   const done = state.cutsceneChar >= line.text.length;
   if (done && (state.tick >> 4) % 2 === 0) {
-    drawPixelText(ctx, '[Z / SPACE / CLICK]', W - 18, boxY + 46, {
+    drawPixelText(ctx, '[TAP / SPACE / ATK]', W - 18, boxY + 46, {
       color: '#94a3b8', scale: 1, align: 'right',
     });
   }
@@ -1997,7 +2004,7 @@ function renderPauseOverlay() {
   ctx.fillStyle = 'rgba(4, 8, 14, 0.72)';
   ctx.fillRect(0, 0, W, H);
   drawPixelText(ctx, 'PAUSED', W / 2, 86, { color: '#ffcf40', scale: 2, align: 'center', shadow: '#000' });
-  drawPixelText(ctx, 'PRESS P TO RESUME', W / 2, 114, { color: '#eaf4ff', scale: 1, align: 'center' });
+  drawPixelText(ctx, 'PRESS P OR TAP PAUSE TO RESUME', W / 2, 114, { color: '#eaf4ff', scale: 1, align: 'center' });
 }
 
 function renderVictory() {
@@ -2077,8 +2084,7 @@ window.addEventListener('keydown', e => {
   keys.add(e.code);
 
   if (e.code === 'KeyP' && state.screen === 'play') {
-    state.paused = !state.paused;
-    audio.sfxMove();
+    togglePause();
   } else if (e.code === 'KeyM') {
     toggleAudio();
   }
@@ -2088,8 +2094,9 @@ window.addEventListener('keyup', e => {
   keys.delete(e.code);
 });
 
-// Canvas pointer / click support for menus, hero select, cutscenes, and mouse combat!
-canvas.addEventListener('mousedown', e => {
+// Unified Pointer Input (Mouse Clicks on Laptop + Zero-Delay Taps on Mobile!)
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
   canvas.focus();
   audio.ensureContext();
   const rect = canvas.getBoundingClientRect();
@@ -2097,10 +2104,10 @@ canvas.addEventListener('mousedown', e => {
   const cy = ((e.clientY - rect.top) / rect.height) * H;
 
   if (state.screen === 'title') {
-    if (cy >= 84 && cy <= 126) {
+    if (cy >= 82 && cy <= 126) {
       state.titleCursor = 0;
       selectTitleOption(0);
-    } else if (cy >= 130 && cy <= 172) {
+    } else if (cy >= 130 && cy <= 174) {
       state.titleCursor = 1;
       selectTitleOption(1);
     }
@@ -2127,15 +2134,22 @@ canvas.addEventListener('mousedown', e => {
       }
     });
 
-    if (cy >= 184 && cy <= 210 && state.squadIds.length === 3) {
+    if (cy >= 184 && cy <= 212 && state.squadIds.length === 3) {
       audio.sfxSelect();
       startCampaign();
     }
   } else if (state.screen === 'cutscene') {
     justPressed.add('Space');
   } else if (state.screen === 'play' && !state.paused) {
-    if (e.button === 2) justPressed.add('KeyX');
-    else justPressed.add('KeyZ');
+    if (e.pointerType === 'mouse') {
+      if (e.button === 2) justPressed.add('KeyX');
+      else justPressed.add('KeyZ');
+    } else {
+      // Tapping canvas on mobile during play also attacks or unpauses intuitively!
+      justPressed.add('KeyZ');
+    }
+  } else if (state.screen === 'play' && state.paused) {
+    togglePause();
   } else if (state.screen === 'victory') {
     goToTitle();
   } else if (state.screen === 'gameover') {
@@ -2145,7 +2159,134 @@ canvas.addEventListener('mousedown', e => {
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+// ============================================================
+// MULTI-TOUCH VIRTUAL JOYSTICK & ARCADE BUTTONS (MOBILE & TOUCH)
+// ============================================================
+let stickPointerId = null;
+
+function updateStickFromPointer(e) {
+  const rect = vstick.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxDist = rect.width * 0.36;
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxDist) {
+    dx = (dx / dist) * maxDist;
+    dy = (dy / dist) * maxDist;
+  }
+  vstickNub.style.transform = `translate(${dx}px, ${dy}px)`;
+
+  const dead = rect.width * 0.13;
+  const nextDirs = new Set();
+  if (dx < -dead) nextDirs.add('ArrowLeft');
+  if (dx > dead) nextDirs.add('ArrowRight');
+  if (dy < -dead) nextDirs.add('ArrowUp');
+  if (dy > dead) nextDirs.add('ArrowDown');
+
+  // Fire single-tap edge events on menus when flicking the stick!
+  nextDirs.forEach(dir => {
+    if (!stickDirs.has(dir)) justPressed.add(dir);
+  });
+  stickDirs.clear();
+  nextDirs.forEach(dir => stickDirs.add(dir));
+}
+
+function resetStick() {
+  stickPointerId = null;
+  stickDirs.clear();
+  vstick.classList.remove('active');
+  vstickNub.style.transform = 'translate(0px, 0px)';
+}
+
+if (vstick) {
+  vstick.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    audio.ensureContext();
+    stickPointerId = e.pointerId;
+    vstick.setPointerCapture(e.pointerId);
+    vstick.classList.add('active');
+    updateStickFromPointer(e);
+  });
+  vstick.addEventListener('pointermove', e => {
+    if (e.pointerId !== stickPointerId) return;
+    e.preventDefault();
+    updateStickFromPointer(e);
+  });
+  vstick.addEventListener('pointerup', e => {
+    if (e.pointerId === stickPointerId) resetStick();
+  });
+  vstick.addEventListener('pointercancel', e => {
+    if (e.pointerId === stickPointerId) resetStick();
+  });
+  vstick.addEventListener('lostpointercapture', resetStick);
+}
+
+document.querySelectorAll('[data-code]').forEach(btn => {
+  const code = btn.dataset.code;
+  const activePointers = new Set();
+
+  const press = e => {
+    e.preventDefault();
+    audio.ensureContext();
+    activePointers.add(e.pointerId);
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    btn.classList.add('is-pressed');
+    keys.add(code);
+    justPressed.add(code);
+  };
+
+  const release = e => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) {
+      btn.classList.remove('is-pressed');
+      keys.delete(code);
+    }
+  };
+
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', () => {
+    activePointers.clear();
+    btn.classList.remove('is-pressed');
+    keys.delete(code);
+  });
+});
+
+// Auto-detect Touch / Mobile viewport for Virtual Pad, with manual override button!
+function setPadVisible(visible) {
+  cabinet.classList.toggle('pad-on', visible);
+  btnPad.textContent = visible ? 'PAD: ON' : 'PAD: OFF';
+  btnPad.setAttribute('aria-pressed', String(visible));
+}
+
+function detectTouchOrSmallScreen() {
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0 ||
+    window.innerWidth <= 820 ||
+    window.innerHeight <= 520
+  );
+}
+
+let userToggledPad = false;
+setPadVisible(detectTouchOrSmallScreen());
+window.addEventListener('resize', () => {
+  if (!userToggledPad) setPadVisible(detectTouchOrSmallScreen());
+});
+
 // Toolbar & Dialog bindings
+function togglePause() {
+  if (state.screen !== 'play') return;
+  state.paused = !state.paused;
+  btnPause.textContent = state.paused ? 'RESUME' : 'PAUSE';
+  btnPause.setAttribute('aria-pressed', String(state.paused));
+  audio.sfxMove();
+}
+
 function toggleAudio() {
   audio.setEnabled(!audio.enabled);
   btnSound.textContent = audio.enabled ? 'SFX: ON' : 'SFX: OFF';
@@ -2155,10 +2296,17 @@ function toggleAudio() {
 function goToTitle() {
   state.screen = 'title';
   state.paused = false;
+  btnPause.textContent = 'PAUSE';
+  btnPause.setAttribute('aria-pressed', 'false');
   updateModeBadge();
   audio.playMusic('title');
 }
 
+btnPad.addEventListener('click', () => {
+  userToggledPad = true;
+  setPadVisible(!cabinet.classList.contains('pad-on'));
+});
+btnPause.addEventListener('click', togglePause);
 btnSound.addEventListener('click', toggleAudio);
 btnCrt.addEventListener('click', () => {
   const on = screenBezel.classList.toggle('crt-on');
@@ -2195,6 +2343,12 @@ function tick() {
   } else if (state.screen === 'gameover') {
     if (wasAction(KEYS_CONFIRM)) loadStage(state.stageIndex);
     else if (wasAction(['Escape'])) goToTitle();
+  }
+
+  // Highlight mobile ULT button when active hero reaches 100% power!
+  if (btnUlt) {
+    const active = state.screen === 'play' ? getActiveHero() : null;
+    btnUlt.classList.toggle('ult-ready', !!(active && active.ult >= 100));
   }
 
   justPressed.clear();

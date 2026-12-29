@@ -6,15 +6,15 @@ A retro 16-bit pixelated 2.5D beat-'em-up arcade game inspired by *Avengers: Doo
 - **No Spoilers Mode (Trailer Cut):** Strictly trailer scenes & 12 playable trailer heroes — zero movie spoilers.
 - **Normal Mode (Full Movie):** Full 6-stage campaign, 18 playable chibi heroes, multi-phase boss fights, and a spoiler-warning confirmation dialog before entering.
 
-## Controls
-- **Move:** `WASD` or `Arrow Keys`
-- **3-Hit Combo Attack:** `Z` / `J` (or Left-Click)
-- **Hero Special Move:** `X` / `K` (or Right-Click)
-- **Jump / Jump Kick:** `Space` / `C`
-- **Dodge Dash:** `Shift` / `L`
-- **Avengers Ultimate (at 100% PWR):** `E` / `V` / `U`
-- **Tag-Swap Hero (3-Hero Squad):** `Q` / `Tab` / `1` `2` `3`
-- **Pause / Mute:** `P` / `M`
+## Controls (Laptop & Mobile)
+- **Move:** `WASD` / `Arrow Keys` / Virtual 8-Way Stick
+- **3-Hit Combo Attack:** `Z` / `J` / `ATK` (or Left-Click / Tap)
+- **Hero Special Move:** `X` / `K` / `SPC` (or Right-Click)
+- **Jump / Jump Kick:** `Space` / `C` / `JMP`
+- **Dodge Dash:** `Shift` / `L` / `DASH`
+- **Avengers Ultimate (at 100% PWR):** `E` / `V` / `U` / `ULT`
+- **Tag-Swap Hero (3-Hero Squad):** `Q` / `Tab` / `1` `2` `3` / `TAG`
+- **Pause / Mute / Touch Pad:** `P` / `M` / toolbar `PAUSE`, `SFX`, and `PAD` buttons
 
 ## Run Locally
 Serve the folder with any static HTTP server:

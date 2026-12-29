@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#080b10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>AVENGERS: DOOMSDAY — Pixel Arcade</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="cabinet">
+  <div class="cabinet" id="cabinet">
     <header class="topbar">
       <div class="brand">
         <span class="badge-dot" aria-hidden="true"></span>
@@ -15,9 +17,11 @@
         <span class="mode-pill" id="modeBadge">TITLE SCREEN</span>
       </div>
       <div class="toolbar">
+        <button type="button" class="px-btn" id="btnPad" aria-pressed="false" title="Toggle Touch Gamepad">PAD: OFF</button>
+        <button type="button" class="px-btn" id="btnPause" aria-pressed="false" title="Pause Game (P)">PAUSE</button>
         <button type="button" class="px-btn" id="btnSound" aria-pressed="true" title="Toggle Chiptune Audio (M)">SFX: ON</button>
         <button type="button" class="px-btn" id="btnCrt" aria-pressed="false" title="Toggle CRT Scanlines">CRT: OFF</button>
-        <button type="button" class="px-btn" id="btnControls" title="Show Controls">CONTROLS</button>
+        <button type="button" class="px-btn" id="btnControls" title="Show Controls">HELP</button>
         <button type="button" class="px-btn px-btn-danger" id="btnMenu" title="Return to Title Screen">TITLE</button>
       </div>
     </header>
@@ -28,8 +32,8 @@
         <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
       </div>
 
-      <!-- Optional compact on-screen touch / click arcade controls for convenience -->
-      <div class="touch-bar" id="touchBar" aria-label="Quick arcade controls">
+      <!-- Desktop/Laptop Keyboard Legend -->
+      <div class="touch-bar" id="touchBar" aria-label="Keyboard controls">
         <div class="hint-strip">
           <span><kbd>WASD</kbd>/<kbd>ARROWS</kbd> Move</span>
           <span><kbd>Z</kbd>/<kbd>J</kbd> Attack</span>
@@ -39,6 +43,30 @@
           <span><kbd>E</kbd>/<kbd>V</kbd> Ultimate</span>
           <span><kbd>Q</kbd>/<kbd>1-3</kbd> Tag Hero</span>
           <span><kbd>P</kbd> Pause</span>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch Virtual Arcade Controller -->
+      <div class="mobile-gamepad" id="mobileGamepad" aria-label="Touch Arcade Controller">
+        <div class="pad-left">
+          <div class="vstick" id="vstick" role="application" aria-label="Virtual directional stick">
+            <div class="vstick-cross" aria-hidden="true"></div>
+            <div class="vstick-nub" id="vstickNub"></div>
+          </div>
+        </div>
+
+        <div class="pad-center">
+          <button type="button" class="pad-pill pad-tag" data-code="KeyQ">TAG</button>
+          <button type="button" class="pad-pill pad-ult" id="btnUlt" data-code="KeyE">ULT</button>
+        </div>
+
+        <div class="pad-right">
+          <div class="action-diamond">
+            <button type="button" class="pad-btn pad-spc" data-code="KeyX">SPC</button>
+            <button type="button" class="pad-btn pad-dash" data-code="ShiftLeft">DASH</button>
+            <button type="button" class="pad-btn pad-atk" data-code="KeyZ">ATK</button>
+            <button type="button" class="pad-btn pad-jmp" data-code="Space">JMP</button>
+          </div>
         </div>
       </div>
     </main>
@@ -66,16 +94,16 @@
   <!-- Accessible Controls Dialog -->
   <dialog id="controlsDialog" class="px-dialog" aria-labelledby="controlsTitle">
     <div class="px-dialog-inner">
-      <h2 id="controlsTitle">ARCADE CONTROLS</h2>
+      <h2 id="controlsTitle">LAPTOP &amp; MOBILE CONTROLS</h2>
       <div class="controls-grid">
-        <div><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd></div><div>Move across the arena (2.5D depth)</div>
-        <div><kbd>Z</kbd> or <kbd>J</kbd></div><div>3-Hit Attack Combo (or Advance Dialogue)</div>
-        <div><kbd>X</kbd> or <kbd>K</kbd></div><div>Hero Special Ability (Shield / Stormbreaker / Optic Blast / etc.)</div>
-        <div><kbd>SPACE</kbd> or <kbd>C</kbd></div><div>Jump (attack in mid-air for Jump Kick!)</div>
-        <div><kbd>SHIFT</kbd> or <kbd>L</kbd></div><div>Quick Dodge Dash (brief invincibility!)</div>
-        <div><kbd>E</kbd> or <kbd>V</kbd> or <kbd>U</kbd></div><div>AVENGERS ULTIMATE (when energy bar hits 100%)</div>
-        <div><kbd>Q</kbd> / <kbd>TAB</kbd> / <kbd>1 2 3</kbd></div><div>Tag-Swap between your 3 squad heroes!</div>
-        <div><kbd>P</kbd> / <kbd>M</kbd></div><div>Pause Game / Toggle Audio</div>
+        <div><kbd>WASD</kbd> / <kbd>ARROWS</kbd> / <strong>Stick</strong></div><div>Move across the 2.5D arena</div>
+        <div><kbd>Z</kbd> / <kbd>J</kbd> / <strong>ATK</strong></div><div>3-Hit Attack Combo (or Advance Cutscene)</div>
+        <div><kbd>X</kbd> / <kbd>K</kbd> / <strong>SPC</strong></div><div>Hero Special Ability</div>
+        <div><kbd>SPACE</kbd> / <kbd>C</kbd> / <strong>JMP</strong></div><div>Jump (press ATK in mid-air for Jump Kick!)</div>
+        <div><kbd>SHIFT</kbd> / <kbd>L</kbd> / <strong>DASH</strong></div><div>Quick Dodge Dash (brief invincibility!)</div>
+        <div><kbd>E</kbd> / <kbd>V</kbd> / <strong>ULT</strong></div><div>AVENGERS ULTIMATE (when PWR hits 100%)</div>
+        <div><kbd>Q</kbd> / <kbd>1-3</kbd> / <strong>TAG</strong></div><div>Tag-Swap between your 3 squad heroes!</div>
+        <div><strong>PAD Button</strong></div><div>Toggle touch controls on or off anytime</div>
       </div>
       <div class="dialog-actions">
         <button type="button" class="px-btn px-btn-safe" id="btnCloseControls">GOT IT!</button>
