@@ -32,10 +32,11 @@ const btnChooseSafe = document.getElementById('btnChooseSafe');
 const btnConfirmSpoilers = document.getElementById('btnConfirmSpoilers');
 const btnCloseControls = document.getElementById('btnCloseControls');
 
-// Input State (Shared by Keyboard + Multi-Touch Virtual Gamepad!)
+// Input State (Shared by Keyboard + Native Multi-Touch Virtual Gamepad!)
 const keys = new Set();
 const justPressed = new Set();
 const stickDirs = new Set(); // active virtual stick directions ('ArrowLeft' etc.)
+const stickVec = { x: 0, y: 0 }; // smooth analog vector from virtual stick (-1..1)
 
 function isAction(codeList) {
   return codeList.some(c => keys.has(c) || stickDirs.has(c));
@@ -849,7 +850,7 @@ function updateSelect() {
   if (wasAction(KEYS_ATK) || wasAction(['Space'])) {
     toggleSquadHero(roster[state.selectCursor].id);
   }
-  if (wasAction(['Enter'])) {
+  if (wasAction(['Enter']) || wasAction(KEYS_SPC) || wasAction(KEYS_ULT)) {
     if (state.squadIds.length === 3) {
       audio.sfxSelect();
       startCampaign();
@@ -947,13 +948,18 @@ function updatePlay() {
   if (hero.invuln > 0) hero.invuln--;
   if (hero.hurtTimer > 0) hero.hurtTimer--;
 
-  // Movement
+  // Movement (Keyboard + Smooth Analog Virtual Stick!)
   let mx = 0;
   let my = 0;
-  if (isAction(KEYS_LEFT)) mx -= 1;
-  if (isAction(KEYS_RIGHT)) mx += 1;
-  if (isAction(KEYS_UP)) my -= 1;
-  if (isAction(KEYS_DOWN)) my += 1;
+  if (Math.abs(stickVec.x) > 0.1 || Math.abs(stickVec.y) > 0.1) {
+    mx = stickVec.x;
+    my = stickVec.y;
+  } else {
+    if (isAction(KEYS_LEFT)) mx -= 1;
+    if (isAction(KEYS_RIGHT)) mx += 1;
+    if (isAction(KEYS_UP)) my -= 1;
+    if (isAction(KEYS_DOWN)) my += 1;
+  }
 
   if (hero.dashTimer > 0) {
     state.afterimages.push({
@@ -991,8 +997,8 @@ function updatePlay() {
     audio.sfxDash();
   }
 
-  // Melee Attack (3-hit combo or Jump Kick)
-  if (wasAction(KEYS_ATK) && hero.attackCooldown <= 0 && hero.hurtTimer <= 0) {
+  // Melee Attack (3-hit combo or Jump Kick — supports tap OR hold on mobile & keyboard!)
+  if ((wasAction(KEYS_ATK) || isAction(KEYS_ATK)) && hero.attackCooldown <= 0 && hero.hurtTimer <= 0) {
     hero.comboStep = (hero.comboStep % 3) + 1;
     hero.comboReset = 34;
     hero.attackTimer = 11;
@@ -1622,7 +1628,7 @@ function renderSelect() {
 
   const squadNames = state.squadIds.map((id, i) => `${i + 1}:${HEROES[id].shortName}`).join(' ');
   drawPixelText(ctx, squadNames, 20, 194, { color: '#eaf4ff', scale: 1 });
-  drawPixelText(ctx, ready ? '[ENTER: LAUNCH!]' : `PICK ${3 - state.squadIds.length} MORE`, W - 20, 194, {
+  drawPixelText(ctx, ready ? '[TAP / ENTER: PLAY!]' : `PICK ${3 - state.squadIds.length} MORE`, W - 20, 194, {
     color: ready ? '#ffcf40' : '#94a3b8', scale: 1, align: 'right',
   });
 }
@@ -2094,20 +2100,22 @@ window.addEventListener('keyup', e => {
   keys.delete(e.code);
 });
 
-// Unified Pointer Input (Mouse Clicks on Laptop + Zero-Delay Taps on Mobile!)
-canvas.addEventListener('pointerdown', e => {
-  e.preventDefault();
+// Unified Canvas Input (Native Touch for Mobile + Mouse for Laptop, zero double-fire!)
+let lastCanvasTouchTime = 0;
+
+function handleCanvasTap(clientX, clientY, isRightClick = false, isTouch = false) {
   canvas.focus();
   audio.ensureContext();
   const rect = canvas.getBoundingClientRect();
-  const cx = ((e.clientX - rect.left) / rect.width) * W;
-  const cy = ((e.clientY - rect.top) / rect.height) * H;
+  if (rect.width === 0 || rect.height === 0) return;
+  const cx = ((clientX - rect.left) / rect.width) * W;
+  const cy = ((clientY - rect.top) / rect.height) * H;
 
   if (state.screen === 'title') {
-    if (cy >= 82 && cy <= 126) {
+    if (cy >= 80 && cy <= 128) {
       state.titleCursor = 0;
       selectTitleOption(0);
-    } else if (cy >= 130 && cy <= 174) {
+    } else if (cy >= 129 && cy <= 178) {
       state.titleCursor = 1;
       selectTitleOption(1);
     }
@@ -2123,6 +2131,7 @@ canvas.addEventListener('pointerdown', e => {
     const startX = Math.round((W - gridW) / 2);
     const startY = isSafe ? 24 : 21;
 
+    let hitHero = false;
     roster.forEach((hero, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
@@ -2131,23 +2140,19 @@ canvas.addEventListener('pointerdown', e => {
       if (cx >= x && cx <= x + cardW && cy >= y && cy <= y + cardH) {
         state.selectCursor = i;
         toggleSquadHero(hero.id);
+        hitHero = true;
       }
     });
 
-    if (cy >= 184 && cy <= 212 && state.squadIds.length === 3) {
+    if (!hitHero && cy >= 176 && state.squadIds.length === 3) {
       audio.sfxSelect();
       startCampaign();
     }
   } else if (state.screen === 'cutscene') {
     justPressed.add('Space');
   } else if (state.screen === 'play' && !state.paused) {
-    if (e.pointerType === 'mouse') {
-      if (e.button === 2) justPressed.add('KeyX');
-      else justPressed.add('KeyZ');
-    } else {
-      // Tapping canvas on mobile during play also attacks or unpauses intuitively!
-      justPressed.add('KeyZ');
-    }
+    if (!isTouch && isRightClick) justPressed.add('KeyX');
+    else justPressed.add('KeyZ');
   } else if (state.screen === 'play' && state.paused) {
     togglePause();
   } else if (state.screen === 'victory') {
@@ -2155,30 +2160,69 @@ canvas.addEventListener('pointerdown', e => {
   } else if (state.screen === 'gameover') {
     loadStage(state.stageIndex);
   }
+}
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  lastCanvasTouchTime = Date.now();
+  const t = e.changedTouches[0];
+  if (t) handleCanvasTap(t.clientX, t.clientY, false, true);
+}, { passive: false });
+
+canvas.addEventListener('mousedown', e => {
+  if (Date.now() - lastCanvasTouchTime < 500) return;
+  e.preventDefault();
+  handleCanvasTap(e.clientX, e.clientY, e.button === 2, false);
 });
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-// ============================================================
-// MULTI-TOUCH VIRTUAL JOYSTICK & ARCADE BUTTONS (MOBILE & TOUCH)
-// ============================================================
-let stickPointerId = null;
+// Unlock iOS Safari WebAudio reliably on first touch anywhere
+const unlockAudioOnce = () => {
+  audio.ensureContext();
+};
+document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+document.addEventListener('touchend', unlockAudioOnce, { passive: true });
 
-function updateStickFromPointer(e) {
+// ============================================================
+// ROCK-SOLID NATIVE MULTI-TOUCH VIRTUAL JOYSTICK & ARCADE PAD
+// Uses TouchEvents (by touch.identifier) on phones + Mouse fallback on laptops!
+// ============================================================
+const mobileGamepad = document.getElementById('mobileGamepad');
+const padLeftZone = document.querySelector('.pad-left');
+
+if (mobileGamepad) {
+  // Prevent Safari bounce/scroll/zoom anywhere on the controller deck
+  mobileGamepad.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  mobileGamepad.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+let stickTouchId = null;
+let stickMouseActive = false;
+
+function updateStickAt(clientX, clientY) {
   const rect = vstick.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
-  const maxDist = rect.width * 0.36;
-  let dx = e.clientX - cx;
-  let dy = e.clientY - cy;
+  const maxDist = Math.max(24, rect.width * 0.36);
+  let dx = clientX - cx;
+  let dy = clientY - cy;
   const dist = Math.hypot(dx, dy);
   if (dist > maxDist) {
     dx = (dx / dist) * maxDist;
     dy = (dy / dist) * maxDist;
   }
-  vstickNub.style.transform = `translate(${dx}px, ${dy}px)`;
+  vstickNub.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
 
-  const dead = rect.width * 0.13;
+  const dead = rect.width * 0.1;
+  if (dist > dead) {
+    stickVec.x = Math.max(-1, Math.min(1, dx / maxDist));
+    stickVec.y = Math.max(-1, Math.min(1, dy / maxDist));
+  } else {
+    stickVec.x = 0;
+    stickVec.y = 0;
+  }
+
   const nextDirs = new Set();
   if (dx < -dead) nextDirs.add('ArrowLeft');
   if (dx > dead) nextDirs.add('ArrowRight');
@@ -2194,65 +2238,171 @@ function updateStickFromPointer(e) {
 }
 
 function resetStick() {
-  stickPointerId = null;
+  stickTouchId = null;
+  stickMouseActive = false;
   stickDirs.clear();
+  stickVec.x = 0;
+  stickVec.y = 0;
   vstick.classList.remove('active');
-  vstickNub.style.transform = 'translate(0px, 0px)';
+  vstickNub.style.transform = 'translate3d(0px, 0px, 0)';
 }
 
-if (vstick) {
-  vstick.addEventListener('pointerdown', e => {
+const stickTarget = padLeftZone || vstick;
+if (stickTarget && vstick) {
+  // Native Multi-Touch Joystick (iOS Safari & Android Chrome!)
+  stickTarget.addEventListener('touchstart', e => {
     e.preventDefault();
     audio.ensureContext();
-    stickPointerId = e.pointerId;
-    vstick.setPointerCapture(e.pointerId);
+    if (stickTouchId !== null) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    stickTouchId = t.identifier;
     vstick.classList.add('active');
-    updateStickFromPointer(e);
-  });
-  vstick.addEventListener('pointermove', e => {
-    if (e.pointerId !== stickPointerId) return;
-    e.preventDefault();
-    updateStickFromPointer(e);
-  });
-  vstick.addEventListener('pointerup', e => {
-    if (e.pointerId === stickPointerId) resetStick();
-  });
-  vstick.addEventListener('pointercancel', e => {
-    if (e.pointerId === stickPointerId) resetStick();
-  });
-  vstick.addEventListener('lostpointercapture', resetStick);
-}
+    updateStickAt(t.clientX, t.clientY);
+  }, { passive: false });
 
-document.querySelectorAll('[data-code]').forEach(btn => {
-  const code = btn.dataset.code;
-  const activePointers = new Set();
+  window.addEventListener('touchmove', e => {
+    if (stickTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === stickTouchId) {
+        updateStickAt(t.clientX, t.clientY);
+        break;
+      }
+    }
+  }, { passive: true });
 
-  const press = e => {
+  const endStickTouch = e => {
+    if (stickTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === stickTouchId) {
+        resetStick();
+        break;
+      }
+    }
+  };
+  window.addEventListener('touchend', endStickTouch, { passive: true });
+  window.addEventListener('touchcancel', endStickTouch, { passive: true });
+
+  // Desktop / Laptop Mouse testing fallback for the virtual stick
+  stickTarget.addEventListener('mousedown', e => {
     e.preventDefault();
     audio.ensureContext();
-    activePointers.add(e.pointerId);
-    try { btn.setPointerCapture(e.pointerId); } catch {}
+    stickMouseActive = true;
+    vstick.classList.add('active');
+    updateStickAt(e.clientX, e.clientY);
+  });
+  window.addEventListener('mousemove', e => {
+    if (!stickMouseActive) return;
+    updateStickAt(e.clientX, e.clientY);
+  });
+  window.addEventListener('mouseup', () => {
+    if (stickMouseActive) resetStick();
+  });
+}
+
+// Native Multi-Touch Arcade Action Buttons (ATK, SPC, JMP, DASH, TAG, ULT)
+// Supports simultaneous presses AND sliding thumb between right-hand buttons!
+const padButtons = Array.from(document.querySelectorAll('[data-code]'));
+const touchToBtn = new Map(); // touch.identifier -> button element
+const btnPressCounts = new Map(); // button -> number of active touches/mouse
+
+function pressPadBtn(btn) {
+  const code = btn.dataset.code;
+  const prev = btnPressCounts.get(btn) || 0;
+  btnPressCounts.set(btn, prev + 1);
+  if (prev === 0) {
     btn.classList.add('is-pressed');
     keys.add(code);
     justPressed.add(code);
-  };
+  }
+}
 
-  const release = e => {
-    activePointers.delete(e.pointerId);
-    if (activePointers.size === 0) {
-      btn.classList.remove('is-pressed');
-      keys.delete(code);
-    }
-  };
-
-  btn.addEventListener('pointerdown', press);
-  btn.addEventListener('pointerup', release);
-  btn.addEventListener('pointercancel', release);
-  btn.addEventListener('lostpointercapture', () => {
-    activePointers.clear();
+function releasePadBtn(btn) {
+  const code = btn.dataset.code;
+  const prev = btnPressCounts.get(btn) || 0;
+  const next = Math.max(0, prev - 1);
+  btnPressCounts.set(btn, next);
+  if (next === 0) {
     btn.classList.remove('is-pressed');
     keys.delete(code);
+  }
+}
+
+padButtons.forEach(btn => {
+  let mouseDown = false;
+
+  btn.addEventListener('touchstart', e => {
+    e.preventDefault();
+    audio.ensureContext();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (!touchToBtn.has(t.identifier)) {
+        touchToBtn.set(t.identifier, btn);
+        pressPadBtn(btn);
+      }
+    }
+  }, { passive: false });
+
+  btn.addEventListener('mousedown', e => {
+    e.preventDefault();
+    audio.ensureContext();
+    if (!mouseDown) {
+      mouseDown = true;
+      pressPadBtn(btn);
+    }
   });
+
+  const endMouse = () => {
+    if (mouseDown) {
+      mouseDown = false;
+      releasePadBtn(btn);
+    }
+  };
+  window.addEventListener('mouseup', endMouse);
+  btn.addEventListener('mouseleave', endMouse);
+});
+
+// Track releasing / sliding fingers off any action button globally so buttons NEVER stick!
+window.addEventListener('touchmove', e => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const t = e.changedTouches[i];
+    if (!touchToBtn.has(t.identifier)) continue;
+    const prevBtn = touchToBtn.get(t.identifier);
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    const nextBtn = el?.closest?.('[data-code]') || null;
+    if (nextBtn !== prevBtn) {
+      releasePadBtn(prevBtn);
+      if (nextBtn) {
+        touchToBtn.set(t.identifier, nextBtn);
+        pressPadBtn(nextBtn);
+      } else {
+        touchToBtn.delete(t.identifier);
+      }
+    }
+  }
+}, { passive: true });
+
+const releaseButtonTouches = e => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const id = e.changedTouches[i].identifier;
+    if (touchToBtn.has(id)) {
+      releasePadBtn(touchToBtn.get(id));
+      touchToBtn.delete(id);
+    }
+  }
+};
+window.addEventListener('touchend', releaseButtonTouches, { passive: true });
+window.addEventListener('touchcancel', releaseButtonTouches, { passive: true });
+
+window.addEventListener('blur', () => {
+  resetStick();
+  keys.clear();
+  padButtons.forEach(b => {
+    btnPressCounts.set(b, 0);
+    b.classList.remove('is-pressed');
+  });
+  touchToBtn.clear();
 });
 
 // Auto-detect Touch / Mobile viewport for Virtual Pad, with manual override button!
@@ -2334,6 +2484,7 @@ const STEP = 1000 / 60;
 function tick() {
   state.tick++;
 
+  const wasHitStop = state.screen === 'play' && !state.paused && state.hitStop > 0;
   if (state.screen === 'title') updateTitle();
   else if (state.screen === 'select') updateSelect();
   else if (state.screen === 'cutscene') updateCutscene();
@@ -2351,7 +2502,8 @@ function tick() {
     btnUlt.classList.toggle('ult-ready', !!(active && active.ult >= 100));
   }
 
-  justPressed.clear();
+  // Keep taps buffered during hitStop so rapid mobile taps are NEVER dropped!
+  if (!wasHitStop) justPressed.clear();
 }
 
 function frame(now) {

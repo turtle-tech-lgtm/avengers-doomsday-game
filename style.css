@@ -302,6 +302,11 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none;
+}
+
+.pad-left {
+  padding: 6px;
 }
 
 /* Smooth 8-way Pixel Virtual Joystick */
@@ -354,6 +359,7 @@ kbd {
   border: 3px solid #8eb8eb;
   box-shadow: 0 3px 0 #06090f;
   pointer-events: none;
+  will-change: transform;
   transition: border-color 80ms ease;
 }
 
